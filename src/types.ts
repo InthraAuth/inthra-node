@@ -113,3 +113,17 @@ export type VerifyPasswordlessCodeRequest = { email: string; code: string };
 
 /** Generic response returned when a passwordless code is requested. */
 export type PasswordlessCodeResponse = { message: string };
+
+/** Request body for requesting a password reset link. */
+export type ForgotPasswordRequest = components["schemas"]["ForgotPasswordRequest"];
+/** Request body for consuming a single-use password reset token. */
+export type PasswordResetRequest = components["schemas"]["PasswordResetRequest"];
+/** Generic acknowledgement; identical whether or not the account exists. */
+export type RecoveryMessageResponse = components["schemas"]["MessageResponse"];
+
+/** Provider-managed template reference; templates are not stored in Inthra. */
+export type TemplateReference = components["schemas"]["TemplateReference"];
+/** Transactional email request: template mode or raw content mode. */
+export type SendEmailRequest = components["schemas"]["SendEmailRequest"];
+/** Provider message id when the provider supplies one. */
+export type SendEmailResponse = components["schemas"]["SendEmailResponse"];

@@ -5,6 +5,8 @@ import { OAuthResource } from "./resources/oauth";
 import { UsersResource } from "./resources/users";
 import { SessionsResource } from "./resources/sessions";
 import { PasswordlessResource } from "./resources/passwordless";
+import { RecoveryResource } from "./resources/recovery";
+import { EmailResource } from "./resources/email";
 
 /**
  * Server side client for the Inthra public project API.
@@ -18,6 +20,8 @@ export class Inthra {
   readonly users: UsersResource;
   readonly sessions: SessionsResource;
   readonly passwordless: PasswordlessResource;
+  readonly recovery: RecoveryResource;
+  readonly email: EmailResource;
 
   private readonly apiKey: string | (() => string);
   private readonly baseUrl: string;
@@ -36,6 +40,8 @@ export class Inthra {
     this.users = new UsersResource(request);
     this.sessions = new SessionsResource(request);
     this.passwordless = new PasswordlessResource(request, options.projectId);
+    this.recovery = new RecoveryResource(request, options.projectId);
+    this.email = new EmailResource(request, options.projectId);
   }
 
   private credential(): string {

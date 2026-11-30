@@ -13,7 +13,7 @@ Creates a client.
 | `apiKey` | `string` or function | Project credential from the dashboard. |
 | `baseUrl` | `string` | Optional API base URL. Defaults to `https://inthra.dev/api`. |
 | `fetch` | `typeof fetch` | Optional custom fetch implementation. |
-| `projectId` | `string` | Project ID used by `client.passwordless`. |
+| `projectId` | `string` | Project ID used by `client.passwordless`, `client.recovery` and `client.email`. |
 
 ## `client.auth`
 
@@ -37,6 +37,28 @@ Creates a client.
 | `verifyCode({ email, code }, signal?)` | Verifies the code and returns the standard session or MFA challenge response. |
 
 If the response contains `mfa_required`, call `client.auth.completeMFALogin(projectId, { challenge_token, code })`.
+
+## `client.recovery`
+
+Requires `projectId` on the client. The emailed link points at your frontend;
+your page reads `token` and calls `reset`.
+
+| Method | Description |
+| --- | --- |
+| `requestReset({ email }, signal?)` | Sends a single-use reset link. Response never reveals account existence. |
+| `reset({ token, new_password }, signal?)` | Consumes the token, sets the new password and revokes all sessions. No tokens returned. |
+
+## `client.email`
+
+Requires `projectId` on the client and an API key created with the `email.send`
+scope. Provider selection and credentials are never part of a send request.
+Templates live in the provider (for example Resend), not in Inthra.
+
+| Method | Description |
+| --- | --- |
+| `send(params, signal?)` | Sends a template or raw content request. |
+| `sendTemplate(to, template, signal?)` | Template-mode convenience wrapper. |
+| `sendRaw(to, subject, html, text, signal?)` | Raw-content convenience wrapper. |
 
 ## `client.oauth`
 

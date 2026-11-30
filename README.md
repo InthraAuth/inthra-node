@@ -40,6 +40,38 @@ await inthra.passwordless.requestCode({ email: "customer@example.com" });
 const session = await inthra.passwordless.verifyCode({ email: "customer@example.com", code: "123456" });
 ```
 
+### Password recovery
+
+Your reset page owns the UI; Inthra delivers the link and consumes the token.
+
+```ts
+await inthra.recovery.requestReset({ email: "customer@example.com" });
+
+// On your /reset-password page, read token from the link:
+await inthra.recovery.reset({
+  token,
+  new_password: newPassword,
+});
+```
+
+### Transactional email
+
+Create the API key with the `email.send` scope in the dashboard. Templates are
+managed in your provider (for example Resend), not in Inthra.
+
+```ts
+// Provider-managed template:
+await inthra.email.sendTemplate(
+  ["customer@example.com"],
+  { id: "tpl_welcome", variables: { name: "Ada" } },
+);
+
+// Raw content:
+await inthra.email.sendRaw(
+  ["customer@example.com"], "Hello", "<b>Hello</b>", "Hello",
+);
+```
+
 Keep project credentials on a trusted server. Never ship them in browser code.
 
 ## API groups
@@ -48,6 +80,8 @@ See [docs/api.md](docs/api.md) for the full function list.
 
 - `auth`: signup, login, OTP, MFA challenge, verification, refresh, auth methods
 - `passwordless`: customer access code request and verification
+- `recovery`: password reset link request and token consumption
+- `email`: template or raw transactional email (requires `email.send` scope)
 - `oauth`: code exchange, required MFA continuation, authorization URL
 - `users`: list, get, ban, unban, delete
 - `sessions`: list project sessions, list user sessions, revoke sessions

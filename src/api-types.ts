@@ -4,6 +4,82 @@
  */
 
 export interface paths {
+    "/v1/projects/{project_id}/password/forgot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request a password reset link
+         * @description Sends a single-use, project-scoped reset link when an eligible local
+         *     account exists for the address. Unknown addresses, ineligible
+         *     accounts and delivery failures produce the same 202 response, so the
+         *     endpoint cannot be used to enumerate users. Rate limited per project
+         *     and source IP.
+         */
+        post: operations["requestPasswordReset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project_id}/password/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete password recovery with a reset token
+         * @description Validates and atomically consumes the single-use token from the
+         *     emailed link, validates the new password against the project policy,
+         *     writes the new password hash and revokes every session and refresh
+         *     token for that user. No new token is issued: the user signs in again.
+         *     Tokens are project-scoped and expire shortly after issue.
+         */
+        post: operations["resetPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project_id}/email/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a transactional email through the project's provider
+         * @description Sends to any valid recipient, including addresses with no Inthra
+         *     identity. The provider and credentials come from the project's email
+         *     configuration; they cannot be selected per request and are never
+         *     returned to SDK consumers. Requires an API key explicitly granted the
+         *     `email.send` scope. Provide either `template` (a provider-managed
+         *     template reference and variables) or `subject` plus `html`/`text`;
+         *     mixing the two modes is rejected. Templates are managed in the
+         *     provider (for example Resend), never in Inthra. Rate limited per
+         *     project and per source IP.
+         */
+        post: operations["sendTransactionalEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{project_id}/oauth/{provider}/authorize": {
         parameters: {
             query?: never;
@@ -918,6 +994,45 @@ export interface components {
             /** @description Expiry, null for non-expiring keys. */
             expires_at?: string | null;
         };
+        /** @description Generic acknowledgement. Its wording never reveals account existence. */
+        MessageResponse: {
+            message: string;
+        };
+        ForgotPasswordRequest: {
+            /** Format: email */
+            email: string;
+        };
+        PasswordResetRequest: {
+            /** @description Raw single-use token extracted from the emailed reset link. Only its hash is stored by Inthra. */
+            token: string;
+            /** @description Must satisfy the project's password policy. */
+            new_password: string;
+        };
+        /** @description A provider-managed template. Inthra stores no templates and forwards the reference and variables to the configured provider. */
+        TemplateReference: {
+            /** @description Provider template identifier or alias, such as a Resend template ID. */
+            id: string;
+            /** @description Flat variables passed to the provider. Keys must match ^[A-Za-z0-9_-]+$. */
+            variables?: {
+                [key: string]: string | number | boolean | null;
+            };
+        };
+        /** @description Provide exactly one content mode — `template`, or `subject` with `html` and/or `text`. */
+        SendEmailRequest: {
+            /** @description Bare recipient addresses. Recipients do not need an Inthra identity. */
+            to: string[];
+            template?: components["schemas"]["TemplateReference"];
+            /** @description Raw mode only. Must not be combined with `template`. */
+            subject?: string;
+            /** @description Raw mode only. HTML body; `html` or `text` is required without a template. */
+            html?: string;
+            /** @description Raw mode only. Plain-text body; `html` or `text` is required without a template. */
+            text?: string;
+        };
+        SendEmailResponse: {
+            /** @description Provider message identifier when available; empty when the provider does not return one. */
+            message_id: string;
+        };
     };
     responses: {
         /** @description Malformed request, bad path parameter or failed validation */
@@ -995,6 +1110,149 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    requestPasswordReset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project every identity resource belongs to */
+                project_id: components["parameters"]["ProjectID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForgotPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Generic acknowledgement in all cases. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponse"];
+                };
+            };
+            /** @description Invalid email address or malformed JSON. */
+            400: components["responses"]["BadRequest"];
+            /** @description The email/password authentication method is disabled. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limit exceeded. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    resetPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project every identity resource belongs to */
+                project_id: components["parameters"]["ProjectID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordResetRequest"];
+            };
+        };
+        responses: {
+            /** @description Password updated. No tokens are returned. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponse"];
+                };
+            };
+            /** @description Invalid, expired, cross-project or already-used token, or a password that fails policy. */
+            400: components["responses"]["BadRequest"];
+            /** @description Rate limit exceeded. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    sendTransactionalEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project every identity resource belongs to */
+                project_id: components["parameters"]["ProjectID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendEmailRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted by the provider. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SendEmailResponse"];
+                };
+            };
+            /** @description Invalid recipient, oversized content, or ambiguous template/raw content. */
+            400: components["responses"]["BadRequest"];
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The API key was not granted the email.send scope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limit exceeded. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The configured provider rejected the delivery. Provider details are not exposed. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No email provider is available for this project (project configuration, organization configuration or platform fallback). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     startProjectOAuth: {
         parameters: {
             query: {
