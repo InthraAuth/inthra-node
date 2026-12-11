@@ -80,6 +80,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{project_id}/mail/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List authentication email template configuration for a project
+         * @description Returns one entry per authentication email purpose (passwordless
+         *     access code, email OTP sign-in, email verification, password reset)
+         *     with its effective mode (`default`, `provider`, or `custom`),
+         *     whether the project's effective provider supports provider-managed
+         *     templates, and the variables available to that purpose. Projects
+         *     without overrides report `default` for every purpose. Callable with
+         *     a dashboard account session holding `project.write`, or with a
+         *     project API key granted the `email.templates` scope.
+         */
+        get: operations["listEmailTemplates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project_id}/mail/templates/{purpose}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save (or reset) one authentication email template override
+         * @description Mode `provider` stores only a provider template identifier (for
+         *     example a Resend template ID); Inthra never stores or renders
+         *     provider template contents. It is rejected when the project's
+         *     effective provider cannot render provider-managed templates (SMTP).
+         *     Mode `custom` stores subject plus HTML and/or plain-text content
+         *     with safe `{{variable}}` placeholders (see the `variables` list from
+         *     the list endpoint); unknown or malformed placeholders are rejected.
+         *     Mode `default` removes any existing override and restores the
+         *     built-in Inthra content.
+         */
+        put: operations["saveEmailTemplate"];
+        post?: never;
+        /**
+         * Reset one authentication email template to the built-in default
+         * @description Removes the project's override for one purpose. Authentication email
+         *     continues with the built-in Inthra content; no template setup is
+         *     required for authentication to work.
+         */
+        delete: operations["deleteEmailTemplate"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{project_id}/oauth/{provider}/authorize": {
         parameters: {
             query?: never;
@@ -993,6 +1054,12 @@ export interface components {
             created_at: components["schemas"]["DateTime"];
             /** @description Expiry, null for non-expiring keys. */
             expires_at?: string | null;
+            /** @description Timestamp of the latest successful authentication, updated at most once every five minutes. */
+            last_used_at: string | null;
+            /** @description Revocation time, null while the key is active. */
+            revoked_at: string | null;
+            /** @description Permissions granted to the key. */
+            scopes: string[];
         };
         /** @description Generic acknowledgement. Its wording never reveals account existence. */
         MessageResponse: {
@@ -1028,6 +1095,50 @@ export interface components {
             html?: string;
             /** @description Raw mode only. Plain-text body; `html` or `text` is required without a template. */
             text?: string;
+        };
+        EmailTemplateVariable: {
+            /** @description Placeholder name usable as `{{name}}` in custom content. */
+            name: string;
+            description: string;
+        };
+        EmailTemplateView: {
+            /** @enum {string} */
+            purpose: "passwordless" | "email_otp" | "email_verification" | "password_reset";
+            /** @enum {string} */
+            mode: "default" | "provider" | "custom";
+            /** @description Provider mode only. */
+            provider_template_id?: string;
+            /** @description Custom mode only. */
+            subject?: string;
+            /** @description Custom mode only. */
+            html_body?: string;
+            /** @description Custom mode only. */
+            text_body?: string;
+            has_override: boolean;
+            /** @description Whether the project's effective provider can render provider-managed templates (Resend). */
+            provider_supported: boolean;
+            variables: components["schemas"]["EmailTemplateVariable"][];
+        };
+        EmailTemplateListResponse: {
+            templates: components["schemas"]["EmailTemplateView"][];
+        };
+        EmailTemplateResponse: {
+            template: components["schemas"]["EmailTemplateView"];
+        };
+        SaveEmailTemplateRequest: {
+            /**
+             * @description `default` removes any override and restores the built-in content.
+             * @enum {string}
+             */
+            mode: "default" | "provider" | "custom";
+            /** @description Provider mode only. Identifier of a template managed in the provider (for example Resend); Inthra stores no template contents. */
+            provider_template_id?: string;
+            /** @description Custom mode only. */
+            subject?: string;
+            /** @description Custom mode only. HTML body; `html_body` or `text_body` is required in custom mode. */
+            html_body?: string;
+            /** @description Custom mode only. Plain-text body. */
+            text_body?: string;
         };
         SendEmailResponse: {
             /** @description Provider message identifier when available; empty when the provider does not return one. */
@@ -1246,6 +1357,123 @@ export interface operations {
             };
             /** @description No email provider is available for this project (project configuration, organization configuration or platform fallback). */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listEmailTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project every identity resource belongs to */
+                project_id: components["parameters"]["ProjectID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Template configuration for every purpose. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailTemplateListResponse"];
+                };
+            };
+            /** @description Missing or invalid credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Account lacks project.write, or API key lacks the email.templates scope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    saveEmailTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project every identity resource belongs to */
+                project_id: components["parameters"]["ProjectID"];
+                purpose: "passwordless" | "email_otp" | "email_verification" | "password_reset";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveEmailTemplateRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved template configuration for the purpose. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailTemplateResponse"];
+                };
+            };
+            /** @description Invalid mode, content, variables, or provider template reference. */
+            400: components["responses"]["BadRequest"];
+            /** @description Missing or invalid credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Account lacks project.write, or API key lacks the email.templates scope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    deleteEmailTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project every identity resource belongs to */
+                project_id: components["parameters"]["ProjectID"];
+                purpose: "passwordless" | "email_otp" | "email_verification" | "password_reset";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Override removed (or none existed). */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Account lacks project.write, or API key lacks the email.templates scope. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

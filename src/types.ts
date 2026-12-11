@@ -127,3 +127,14 @@ export type TemplateReference = components["schemas"]["TemplateReference"];
 export type SendEmailRequest = components["schemas"]["SendEmailRequest"];
 /** Provider message id when the provider supplies one. */
 export type SendEmailResponse = components["schemas"]["SendEmailResponse"];
+
+/** Authentication email purpose with a customizable template. */
+export type EmailPurpose = components["schemas"]["EmailTemplateView"]["purpose"];
+/** Effective template mode for one purpose. */
+export type EmailTemplateMode = components["schemas"]["EmailTemplateView"]["mode"];
+/** One `{{variable}}` available to a purpose, with its description. */
+export type EmailTemplateVariable = components["schemas"]["EmailTemplateVariable"];
+/** Effective template configuration for one purpose. */
+export type EmailTemplate = components["schemas"]["EmailTemplateView"];
+/** Request body for saving one template override. */
+export type SaveEmailTemplateRequest = components["schemas"]["SaveEmailTemplateRequest"];

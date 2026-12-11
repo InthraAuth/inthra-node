@@ -8,6 +8,7 @@ export { SessionsResource } from "./resources/sessions";
 export { PasswordlessResource } from "./resources/passwordless";
 export { RecoveryResource } from "./resources/recovery";
 export { EmailResource } from "./resources/email";
+export { EmailTemplatesResource } from "./resources/emailTemplates";
 export type { InthraOptions, RequestFn, RequestOptions } from "./transport";
 export * from "./types";
 export type { components } from "./api-types";

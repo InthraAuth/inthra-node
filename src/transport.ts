@@ -12,7 +12,7 @@ export type InthraOptions = {
 
 /** Internal request description used by resource modules. */
 export type RequestOptions = {
-  method: "GET" | "POST" | "PATCH" | "DELETE";
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   path: string;
   body?: unknown;
   signal?: AbortSignal;

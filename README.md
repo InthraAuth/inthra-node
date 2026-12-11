@@ -72,6 +72,26 @@ await inthra.email.sendRaw(
 );
 ```
 
+### Authentication email templates
+
+Create the API key with the `email.templates` scope in the dashboard to
+manage per-purpose authentication email overrides programmatically. Without
+an override, Inthra sends its built-in email.
+
+```ts
+// Provider-managed template (Resend template ID, managed in Resend):
+await inthra.emailTemplates.saveProviderTemplate(projectId, "passwordless", "tpl_access_code");
+
+// Custom content with {{variable}} placeholders:
+await inthra.emailTemplates.saveCustom(projectId, "passwordless", {
+  subject: "Your code is {{code}}",
+  html: "<p>Your code is <strong>{{code}}</strong> and expires in {{expires_in_minutes}} minutes.</p>",
+});
+
+// Back to the built-in email:
+await inthra.emailTemplates.delete(projectId, "passwordless");
+```
+
 Keep project credentials on a trusted server. Never ship them in browser code.
 
 ## API groups
@@ -82,6 +102,7 @@ See [docs/api.md](docs/api.md) for the full function list.
 - `passwordless`: customer access code request and verification
 - `recovery`: password reset link request and token consumption
 - `email`: template or raw transactional email (requires `email.send` scope)
+- `emailTemplates`: manage per-purpose authentication email templates (requires `email.templates` scope)
 - `oauth`: code exchange, required MFA continuation, authorization URL
 - `users`: list, get, ban, unban, delete
 - `sessions`: list project sessions, list user sessions, revoke sessions

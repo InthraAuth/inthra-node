@@ -60,6 +60,21 @@ Templates live in the provider (for example Resend), not in Inthra.
 | `sendTemplate(to, template, signal?)` | Template-mode convenience wrapper. |
 | `sendRaw(to, subject, html, text, signal?)` | Raw-content convenience wrapper. |
 
+## `client.emailTemplates`
+
+Requires an API key created with the `email.templates` scope. Manages
+per-purpose authentication email overrides (`passwordless`, `email_otp`,
+`email_verification`, `password_reset`). Provider-managed templates are
+referenced by ID only and managed in the provider (for example Resend).
+
+| Method | Description |
+| --- | --- |
+| `list(projectId, signal?)` | Lists effective template configuration for every purpose. |
+| `save(projectId, purpose, params, signal?)` | Saves one override; mode `default` removes it. Returns the saved template. |
+| `saveProviderTemplate(projectId, purpose, templateId, signal?)` | Provider-mode convenience wrapper. |
+| `saveCustom(projectId, purpose, content, signal?)` | Custom-content convenience wrapper. |
+| `delete(projectId, purpose, signal?)` | Resets one purpose to the built-in default. |
+
 ## `client.oauth`
 
 | Method | Description |
