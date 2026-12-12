@@ -13,7 +13,9 @@ Creates a client.
 | `apiKey` | `string` or function | Project credential from the dashboard. |
 | `baseUrl` | `string` | Optional API base URL. Defaults to `https://inthra.dev/api`. |
 | `fetch` | `typeof fetch` | Optional custom fetch implementation. |
-| `projectId` | `string` | Project ID used by `client.passwordless`, `client.recovery` and `client.email`. |
+| `issuer` | `string` | Expected access-token `iss`. Defaults to `inthra.dev`. |
+| `jwksUrl` | `string` | Explicit JWKS URL. Defaults to `${baseUrl}/.well-known/jwks.json`. |
+| `projectId` | `string` | Project ID used by `client.passwordless`, `client.recovery`, `client.email` and `client.tokens`. |
 
 ## `client.auth`
 
@@ -103,9 +105,25 @@ referenced by ID only and managed in the provider (for example Resend).
 | `revoke(projectId, sessionId)` | Revokes one session. |
 | `revokeAllForUser(projectId, userId)` | Revokes all sessions for one user. |
 
+## `client.tokens`
+
+Verifies end-user access tokens locally with the published JWKS document.
+Requires a `projectId` on the client or an explicit project argument.
+
+| Method | Description |
+| --- | --- |
+| `verify(accessToken, projectId?)` | Verifies the token and returns its claims. Rejects anything that is not a current RS256 access token for that project. |
+
+Checks: `alg` is `RS256`, `typ` is `at+jwt`, `kid` matches a published key,
+`iss` equals the configured issuer, `aud` equals the project id,
+`token_use` is `access`, `exp` is in the future and `iat` is not, with 60
+seconds of clock skew. An unknown `kid` triggers one rate-limited refetch, so
+key rotation needs no configuration. Tokens are capped at 8 KiB.
+
 ## Errors
 
 Failed requests throw `ApiError` with an HTTP `status` and the API error message.
+Failed verification throws `TokenVerificationError`.
 
 ## Scope
 

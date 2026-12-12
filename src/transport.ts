@@ -2,10 +2,14 @@
 export type InthraOptions = {
   /** Project credential created in the Inthra dashboard. Keep it server side. */
   apiKey: string | (() => string);
-  /** Project ID used by passwordless customer access. */
+  /** Project ID used by passwordless customer access and token verification. */
   projectId?: string;
   /** API base URL. Defaults to https://inthra.dev/api. */
   baseUrl?: string;
+  /** Expected token issuer. Defaults to `inthra.dev`. */
+  issuer?: string;
+  /** Explicit JWKS URL. Defaults to `${baseUrl}/.well-known/jwks.json`. */
+  jwksUrl?: string;
   /** Custom fetch implementation, useful for tests or proxies. */
   fetch?: typeof fetch;
 };

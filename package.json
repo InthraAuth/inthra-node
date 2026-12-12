@@ -1,6 +1,6 @@
 {
   "name": "@inthraauth/sdk",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Node SDK for the Inthra public project API",
   "keywords": [
     "inthra",
@@ -40,6 +40,7 @@
     "prepublishOnly": "bun run typecheck && bun run build && bun run test"
   },
   "devDependencies": {
+    "@types/node": "^22",
     "typescript": "^5.9.3"
   },
   "publishConfig": {

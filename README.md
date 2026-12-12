@@ -94,6 +94,36 @@ await inthra.emailTemplates.delete(projectId, "passwordless");
 
 Keep project credentials on a trusted server. Never ship them in browser code.
 
+### Verifying access tokens
+
+End-user access tokens are RS256 JWTs, so your services can verify them
+locally instead of calling Inthra on every request.
+
+```ts
+const session = await inthra.auth.loginWithEmail(projectId, { email, password });
+if (!session.access_token) throw new Error("MFA challenge returned");
+const claims = await inthra.tokens.verify(session.access_token);
+
+claims.sub;       // project user id
+claims.aud;       // project id
+claims.token_use; // "access"
+```
+
+`verify` fetches the JWKS document, caches it for the advertised `max-age`,
+and refetches once when it sees an unknown `kid`. It enforces RS256, `typ` of
+`at+jwt`, `token_use=access`, the configured issuer, the project id as `aud`,
+`exp` and `iat` with a 60 second clock skew, and an 8 KiB size cap. Pass a
+project id as the second argument to check a token for a project other than the
+client's default.
+
+| Option | Type | Description |
+| --- | --- | --- |
+| `issuer` | `string` | Expected `iss` claim. Defaults to `inthra.dev`. |
+| `jwksUrl` | `string` | Explicit JWKS URL. Defaults to `${baseUrl}/.well-known/jwks.json`. |
+
+Local verification proves the signature and lifetime, not revocation. See
+[Token verification](https://inthra.dev/en/docs/concepts/token-verification).
+
 ## API groups
 
 See [docs/api.md](docs/api.md) for the full function list.
@@ -106,6 +136,7 @@ See [docs/api.md](docs/api.md) for the full function list.
 - `oauth`: code exchange, required MFA continuation, authorization URL
 - `users`: list, get, ban, unban, delete
 - `sessions`: list project sessions, list user sessions, revoke sessions
+- `tokens`: verify an end-user access token locally with the public JWKS
 
 ## Development
 

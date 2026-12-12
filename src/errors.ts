@@ -10,3 +10,12 @@ export class ApiError extends Error {
     this.status = status;
   }
 }
+
+/** Error returned when an access token fails local verification. */
+export class TokenVerificationError extends Error {
+  /** Creates a verification error describing the failed check. */
+  constructor(message: string) {
+    super(message);
+    this.name = "TokenVerificationError";
+  }
+}

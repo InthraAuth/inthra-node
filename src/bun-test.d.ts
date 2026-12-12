@@ -4,5 +4,6 @@ declare module "bun:test" {
   export const expect: (received: unknown) => {
     toBe: (expected: unknown) => void;
     toEqual: (expected: unknown) => void;
+    toContain: (expected: unknown) => void;
   };
 }

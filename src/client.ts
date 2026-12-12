@@ -8,6 +8,8 @@ import { PasswordlessResource } from "./resources/passwordless";
 import { RecoveryResource } from "./resources/recovery";
 import { EmailResource } from "./resources/email";
 import { EmailTemplatesResource } from "./resources/emailTemplates";
+import { TokensResource } from "./resources/tokens";
+import { TokenVerifier } from "./tokens";
 
 /**
  * Server side client for the Inthra public project API.
@@ -24,6 +26,7 @@ export class Inthra {
   readonly recovery: RecoveryResource;
   readonly email: EmailResource;
   readonly emailTemplates: EmailTemplatesResource;
+  readonly tokens: TokensResource;
 
   private readonly apiKey: string | (() => string);
   private readonly baseUrl: string;
@@ -45,6 +48,15 @@ export class Inthra {
     this.recovery = new RecoveryResource(request, options.projectId);
     this.email = new EmailResource(request, options.projectId);
     this.emailTemplates = new EmailTemplatesResource(request);
+    this.tokens = new TokensResource(
+      new TokenVerifier({
+        baseUrl: this.baseUrl,
+        fetch: this.fetchImpl,
+        issuer: options.issuer ?? "inthra.dev",
+        jwksUrl: options.jwksUrl,
+        projectId: options.projectId,
+      }),
+    );
   }
 
   private credential(): string {

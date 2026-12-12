@@ -284,6 +284,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/.well-known/jwks.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Publish the RSA public keys that verify project access tokens
+         * @description Returns the JSON Web Key Set third-party applications use to verify
+         *     Inthra access tokens locally, without a network round trip per
+         *     request. The document is public, contains verification keys only, and
+         *     is stable while the key set is unchanged.
+         *
+         *     Verify a token by matching its `kid` header against a key here, then
+         *     requiring `alg` to be `RS256` and `typ` to be `at+jwt`. Never select a
+         *     key by any header value other than `kid`, and never fetch a key from a
+         *     URL named inside the token. See the JWT contract docs for the full
+         *     validation checklist.
+         *
+         *     The set may contain more than one key while a signing key rotates;
+         *     retired keys are removed once tokens they signed have expired.
+         *     Responses are cacheable (`Cache-Control: public, max-age=300`) and
+         *     carry a strong `ETag` for conditional requests.
+         */
+        get: operations["getJwks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{project_id}/signup": {
         parameters: {
             query?: never;
@@ -873,6 +907,27 @@ export interface components {
             /** @example dev */
             version: string;
             checks: components["schemas"]["HealthCheck"][];
+        };
+        /**
+         * @description A JSON Web Key Set (RFC 7517). Only public verification keys are ever
+         *     published; private key material never appears here.
+         */
+        JwksDocument: {
+            keys: components["schemas"]["Jwk"][];
+        };
+        Jwk: {
+            /** @constant */
+            kty: "RSA";
+            /** @constant */
+            use: "sig";
+            /** @constant */
+            alg: "RS256";
+            /** @description Stable key identifier; matches the access token header. */
+            kid: string;
+            /** @description Base64url-encoded RSA modulus. */
+            n: string;
+            /** @description Base64url-encoded RSA public exponent. */
+            e: string;
         };
         SignupRequest: {
             /**
@@ -1841,6 +1896,37 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Health"];
                 };
+            };
+        };
+    };
+    getJwks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current public verification keys. */
+            200: {
+                headers: {
+                    /** @description Bounded freshness window for caches. */
+                    "Cache-Control"?: string;
+                    /** @description Strong validator for conditional requests. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JwksDocument"];
+                };
+            };
+            /** @description Not modified — the caller's `If-None-Match` matches the current ETag. */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
