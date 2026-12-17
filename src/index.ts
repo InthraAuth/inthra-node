@@ -11,7 +11,11 @@ export { EmailResource } from "./resources/email";
 export { EmailTemplatesResource } from "./resources/emailTemplates";
 export { TokensResource } from "./resources/tokens";
 export { TokenVerifier } from "./tokens";
-export type { AccessTokenClaims, TokenVerifierOptions } from "./tokens";
+export type {
+  AccessTokenClaims,
+  AgentAccessTokenClaims,
+  TokenVerifierOptions,
+} from "./tokens";
 export type { InthraOptions, RequestFn, RequestOptions } from "./transport";
 export * from "./types";
 export type { components } from "./api-types";

@@ -48,6 +48,33 @@ export type AccessTokenClaims = {
   [claim: string]: unknown;
 };
 
+/** Claims returned by {@link TokenVerifier.verifyAgent}. */
+export type AgentAccessTokenClaims = {
+  /** Authorization-server issuer URL. */
+  iss: string;
+  /** Consenting Inthra account id. */
+  sub: string;
+  /** Exactly one registered protected resource URI. */
+  aud: string | string[];
+  /** Issued-at, in seconds since the epoch. */
+  iat: number;
+  /** Expiry, in seconds since the epoch. */
+  exp: number;
+  /** Unique token id. */
+  jti?: string;
+  /** Always `agent_access` for an agent access token. */
+  token_use: "agent_access";
+  /** OAuth client id (a CIMD URL). */
+  client_id: string;
+  /** Space-delimited approved scopes. */
+  scope: string;
+  /** Grant the token belongs to. */
+  grant_id: string;
+  /** Owning project id. */
+  project_id: string;
+  [claim: string]: unknown;
+};
+
 /** Options for {@link TokenVerifier}. */
 export type TokenVerifierOptions = {
   /** API base URL used to derive the JWKS URL. */
@@ -60,6 +87,8 @@ export type TokenVerifierOptions = {
   jwksUrl?: string;
   /** Default project id used as the expected `aud` claim. */
   projectId?: string;
+  /** Expected `iss` for agent tokens. Defaults to the origin of `baseUrl`. */
+  agentIssuer?: string;
 };
 
 /**
@@ -70,6 +99,7 @@ export type TokenVerifierOptions = {
 export class TokenVerifier {
   private readonly url: string;
   private readonly issuer: string;
+  private readonly agentIssuer: string;
   private readonly projectId?: string;
   private readonly fetchImpl: typeof fetch;
   private readonly keys = new Map<string, KeyObject>();
@@ -81,6 +111,7 @@ export class TokenVerifier {
   constructor(options: TokenVerifierOptions) {
     this.url = options.jwksUrl ?? `${options.baseUrl}/.well-known/jwks.json`;
     this.issuer = options.issuer;
+    this.agentIssuer = options.agentIssuer ?? originOf(options.baseUrl);
     this.projectId = options.projectId;
     this.fetchImpl = options.fetch;
   }
@@ -101,6 +132,41 @@ export class TokenVerifier {
         "projectId is required to verify an access token",
       );
     }
+    const claims = await this.verifySigned(accessToken);
+    this.validateClaims(claims, audience);
+    return claims as AccessTokenClaims;
+  }
+
+  /**
+   * Verifies an agent access token for a protected resource.
+   *
+   * Enforces RS256, typ=at+jwt, token_use=agent_access, the configured agent
+   * issuer, exactly one audience equal to resourceURI, exp/iat with 60 seconds
+   * of clock skew, and the resource-bound claims (client_id, scope, grant_id,
+   * project_id). Ordinary user tokens fail here and agent tokens fail
+   * {@link verify}, so the two kinds never cross.
+   *
+   * @param accessToken - Token issued by the OAuth token endpoint.
+   * @param resourceURI - Canonical URI of your registered protected resource.
+   */
+  async verifyAgent(
+    accessToken: string,
+    resourceURI: string,
+  ): Promise<AgentAccessTokenClaims> {
+    if (typeof resourceURI !== "string" || resourceURI.length === 0) {
+      throw new TokenVerificationError(
+        "resourceURI is required to verify an agent access token",
+      );
+    }
+    const claims = await this.verifySigned(accessToken);
+    this.validateAgentClaims(claims, resourceURI);
+    return claims as AgentAccessTokenClaims;
+  }
+
+  /** Shared size cap, JOSE header checks, signature and payload parsing. */
+  private async verifySigned(
+    accessToken: string,
+  ): Promise<Record<string, unknown>> {
     if (typeof accessToken !== "string" || accessToken.length === 0) {
       throw new TokenVerificationError("access token is empty");
     }
@@ -141,8 +207,75 @@ export class TokenVerifier {
     if (!isObject(claims)) {
       throw new TokenVerificationError("access token payload is malformed");
     }
-    this.validateClaims(claims, audience);
-    return claims as AccessTokenClaims;
+    return claims;
+  }
+
+  private validateAgentClaims(
+    claims: Record<string, unknown>,
+    resourceURI: string,
+  ): void {
+    if (claims.iss !== this.agentIssuer) {
+      throw new TokenVerificationError("unexpected agent access token issuer");
+    }
+    const audiences =
+      typeof claims.aud === "string"
+        ? [claims.aud]
+        : Array.isArray(claims.aud)
+          ? claims.aud
+          : [];
+    if (audiences.length !== 1 || audiences[0] !== resourceURI) {
+      throw new TokenVerificationError(
+        "agent access token audience does not match the resource",
+      );
+    }
+    if (claims.token_use !== "agent_access") {
+      throw new TokenVerificationError("not an agent access token");
+    }
+    if (typeof claims.sub !== "string" || claims.sub.length === 0) {
+      throw new TokenVerificationError("agent access token has no subject");
+    }
+    for (const name of ["client_id", "grant_id", "project_id"] as const) {
+      if (typeof claims[name] !== "string" || claims[name].length === 0) {
+        throw new TokenVerificationError(
+          "agent access token is missing its binding claims",
+        );
+      }
+    }
+    if (
+      typeof claims.scope !== "string" ||
+      claims.scope.split(/\s+/).filter(Boolean).length === 0
+    ) {
+      throw new TokenVerificationError("agent access token has no scope");
+    }
+    this.validateTimes(claims, "agent access token");
+  }
+
+  /** exp/iat/nbf checks shared by both token kinds. */
+  private validateTimes(
+    claims: Record<string, unknown>,
+    label: string,
+  ): void {
+    const now = Math.floor(Date.now() / 1000);
+    if (typeof claims.exp !== "number" || !Number.isFinite(claims.exp)) {
+      throw new TokenVerificationError(`${label} has no expiry`);
+    }
+    if (now > claims.exp + CLOCK_SKEW_SECONDS) {
+      throw new TokenVerificationError(`${label} has expired`);
+    }
+    if (typeof claims.iat !== "number" || !Number.isFinite(claims.iat)) {
+      throw new TokenVerificationError(`${label} has no issue time`);
+    }
+    if (claims.iat > now + CLOCK_SKEW_SECONDS) {
+      throw new TokenVerificationError(`${label} issue time is in the future`);
+    }
+    if (claims.nbf !== undefined) {
+      if (typeof claims.nbf !== "number" || !Number.isFinite(claims.nbf)) {
+        throw new TokenVerificationError(`${label} has an invalid not-before`);
+      }
+      if (claims.nbf > now + CLOCK_SKEW_SECONDS) {
+        throw new TokenVerificationError(`${label} is not valid yet`);
+      }
+    }
   }
 
   private async publicKey(kid: string): Promise<KeyObject> {
@@ -270,29 +403,7 @@ export class TokenVerifier {
       throw new TokenVerificationError("access token has no subject");
     }
 
-    const now = Math.floor(Date.now() / 1000);
-    if (typeof claims.exp !== "number" || !Number.isFinite(claims.exp)) {
-      throw new TokenVerificationError("access token has no expiry");
-    }
-    if (now > claims.exp + CLOCK_SKEW_SECONDS) {
-      throw new TokenVerificationError("access token has expired");
-    }
-    if (typeof claims.iat !== "number" || !Number.isFinite(claims.iat)) {
-      throw new TokenVerificationError("access token has no issue time");
-    }
-    if (claims.iat > now + CLOCK_SKEW_SECONDS) {
-      throw new TokenVerificationError(
-        "access token issue time is in the future",
-      );
-    }
-    if (claims.nbf !== undefined) {
-      if (typeof claims.nbf !== "number" || !Number.isFinite(claims.nbf)) {
-        throw new TokenVerificationError("access token has an invalid not-before");
-      }
-      if (claims.nbf > now + CLOCK_SKEW_SECONDS) {
-        throw new TokenVerificationError("access token is not valid yet");
-      }
-    }
+    this.validateTimes(claims, "access token");
     if (claims.user_id !== undefined && claims.user_id !== claims.sub) {
       throw new TokenVerificationError(
         "access token user_id does not match the subject",
@@ -303,6 +414,14 @@ export class TokenVerifier {
         "access token project_id does not match the audience",
       );
     }
+  }
+}
+
+function originOf(baseUrl: string): string {
+  try {
+    return new URL(baseUrl).origin;
+  } catch {
+    throw new Error(`baseUrl is not an absolute URL: ${baseUrl}`);
   }
 }
 

@@ -14,6 +14,7 @@ Creates a client.
 | `baseUrl` | `string` | Optional API base URL. Defaults to `https://inthra.dev/api`. |
 | `fetch` | `typeof fetch` | Optional custom fetch implementation. |
 | `issuer` | `string` | Expected access-token `iss`. Defaults to `inthra.dev`. |
+| `agentIssuer` | `string` | Expected agent-token `iss`. Defaults to the origin of `baseUrl`. |
 | `jwksUrl` | `string` | Explicit JWKS URL. Defaults to `${baseUrl}/.well-known/jwks.json`. |
 | `projectId` | `string` | Project ID used by `client.passwordless`, `client.recovery`, `client.email` and `client.tokens`. |
 
@@ -113,12 +114,19 @@ Requires a `projectId` on the client or an explicit project argument.
 | Method | Description |
 | --- | --- |
 | `verify(accessToken, projectId?)` | Verifies the token and returns its claims. Rejects anything that is not a current RS256 access token for that project. |
+| `verifyAgent(accessToken, resourceURI)` | Verifies an OAuth agent access token for a protected resource. Rejects anything that is not a current agent token bound to that resource. |
 
 Checks: `alg` is `RS256`, `typ` is `at+jwt`, `kid` matches a published key,
 `iss` equals the configured issuer, `aud` equals the project id,
 `token_use` is `access`, `exp` is in the future and `iat` is not, with 60
 seconds of clock skew. An unknown `kid` triggers one rate-limited refetch, so
 key rotation needs no configuration. Tokens are capped at 8 KiB.
+
+`verifyAgent` runs the same signature and key-caching checks against the
+authorization server's key set, then requires `token_use=agent_access`,
+exactly one audience equal to `resourceURI`, and non-empty `client_id`,
+`scope`, `grant_id` and `project_id` claims. The two verifiers are mutually
+exclusive by `token_use`.
 
 ## Errors
 

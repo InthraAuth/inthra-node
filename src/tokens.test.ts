@@ -290,3 +290,209 @@ describe("access token verification", () => {
     );
   });
 });
+
+const agentResource = "https://booking.example.com/mcp";
+
+function agentClaims(
+  issuer: string,
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  const now = Math.floor(Date.now() / 1000);
+  return {
+    iss: issuer,
+    sub: "account-1",
+    aud: agentResource,
+    iat: now,
+    exp: now + 300,
+    jti: "agent-token-1",
+    token_use: "agent_access",
+    client_id: "https://client.example.com/meta.json",
+    scope: "legal:read legal:write",
+    grant_id: "6f9c2f0e-1a2b-4c3d-8e4f-5a6b7c8d9e0f",
+    project_id: "0b1c2d3e-4f50-4617-8899-aabbccddeeff",
+    ...overrides,
+  };
+}
+
+describe("agent access token verification", () => {
+  test("verifies a valid agent token", async () => {
+    const jwks = jwksServer([jwkFor(primary.publicKey, "key-1")]);
+    const inthra = newClient(jwks.impl);
+    const result = await inthra.tokens.verifyAgent(
+      signToken(primary.privateKey, agentClaims("https://api.test")),
+      agentResource,
+    );
+
+    expect(result.sub).toBe("account-1");
+    expect(result.aud).toBe(agentResource);
+    expect(result.token_use).toBe("agent_access");
+    expect(result.client_id).toBe("https://client.example.com/meta.json");
+    expect(result.grant_id).toBe("6f9c2f0e-1a2b-4c3d-8e4f-5a6b7c8d9e0f");
+    expect(result.scope).toBe("legal:read legal:write");
+  });
+
+  test("uses an explicit agent issuer when configured", async () => {
+    const jwks = jwksServer([jwkFor(primary.publicKey, "key-1")]);
+    const inthra = new Inthra({
+      apiKey: "inthra_test",
+      projectId: "project-1",
+      baseUrl: "https://api.test",
+      agentIssuer: "https://auth.test",
+      fetch: jwks.impl,
+    });
+
+    await inthra.tokens.verifyAgent(
+      signToken(primary.privateKey, agentClaims("https://auth.test")),
+      agentResource,
+    );
+  });
+
+  test("rejects a token for another resource", async () => {
+    const jwks = jwksServer([jwkFor(primary.publicKey, "key-1")]);
+    const inthra = newClient(jwks.impl);
+
+    await expectTokenError(
+      inthra.tokens.verifyAgent(
+        signToken(primary.privateKey, agentClaims("https://api.test")),
+        "https://other.example.com/mcp",
+      ),
+      "audience",
+    );
+  });
+
+  test("rejects a wrong issuer", async () => {
+    const jwks = jwksServer([jwkFor(primary.publicKey, "key-1")]);
+    const inthra = newClient(jwks.impl);
+
+    await expectTokenError(
+      inthra.tokens.verifyAgent(
+        signToken(primary.privateKey, agentClaims("https://evil.test")),
+        agentResource,
+      ),
+      "issuer",
+    );
+  });
+
+  test("rejects a refresh token use", async () => {
+    const jwks = jwksServer([jwkFor(primary.publicKey, "key-1")]);
+    const inthra = newClient(jwks.impl);
+
+    await expectTokenError(
+      inthra.tokens.verifyAgent(
+        signToken(primary.privateKey, agentClaims("https://api.test", { token_use: "refresh" })),
+        agentResource,
+      ),
+      "not an agent access token",
+    );
+  });
+
+  test("rejects an ordinary user access token", async () => {
+    const jwks = jwksServer([jwkFor(primary.publicKey, "key-1")]);
+    const inthra = newClient(jwks.impl);
+
+    await expectTokenError(
+      inthra.tokens.verifyAgent(signToken(primary.privateKey, claims()), agentResource),
+      "issuer",
+    );
+  });
+
+  test("rejects an agent token as a user token", async () => {
+    const jwks = jwksServer([jwkFor(primary.publicKey, "key-1")]);
+    const inthra = newClient(jwks.impl);
+
+    await expectTokenError(
+      inthra.tokens.verify(signToken(primary.privateKey, agentClaims("https://api.test"))),
+      "issuer",
+    );
+  });
+
+  test("rejects a wrong typ", async () => {
+    const jwks = jwksServer([jwkFor(primary.publicKey, "key-1")]);
+    const inthra = newClient(jwks.impl);
+
+    await expectTokenError(
+      inthra.tokens.verifyAgent(
+        signToken(primary.privateKey, agentClaims("https://api.test"), { typ: "JWT" }),
+        agentResource,
+      ),
+      "type",
+    );
+  });
+
+  test("rejects missing binding claims", async () => {
+    const jwks = jwksServer([jwkFor(primary.publicKey, "key-1")]);
+    const inthra = newClient(jwks.impl);
+
+    for (const name of ["client_id", "grant_id", "project_id"]) {
+      await expectTokenError(
+        inthra.tokens.verifyAgent(
+          signToken(primary.privateKey, agentClaims("https://api.test", { [name]: "" })),
+          agentResource,
+        ),
+        "binding",
+      );
+    }
+    await expectTokenError(
+      inthra.tokens.verifyAgent(
+        signToken(primary.privateKey, agentClaims("https://api.test", { scope: "" })),
+        agentResource,
+      ),
+      "scope",
+    );
+  });
+
+  test("rejects an expired agent token and a future issue time", async () => {
+    const jwks = jwksServer([jwkFor(primary.publicKey, "key-1")]);
+    const inthra = newClient(jwks.impl);
+    const now = Math.floor(Date.now() / 1000);
+
+    await expectTokenError(
+      inthra.tokens.verifyAgent(
+        signToken(primary.privateKey, agentClaims("https://api.test", { iat: now - 600, exp: now - 300 })),
+        agentResource,
+      ),
+      "expired",
+    );
+    await expectTokenError(
+      inthra.tokens.verifyAgent(
+        signToken(primary.privateKey, agentClaims("https://api.test", { iat: now + 120 })),
+        agentResource,
+      ),
+      "future",
+    );
+  });
+
+  test("rejects HS256 and unsigned agent tokens", async () => {
+    const jwks = jwksServer([jwkFor(primary.publicKey, "key-1")]);
+    const inthra = newClient(jwks.impl);
+
+    await expectTokenError(
+      inthra.tokens.verifyAgent(
+        signToken(primary.privateKey, agentClaims("https://api.test"), { alg: "HS256" }),
+        agentResource,
+      ),
+      "algorithm",
+    );
+    await expectTokenError(
+      inthra.tokens.verifyAgent(
+        signToken(primary.privateKey, agentClaims("https://api.test"), { alg: "none", signature: "" }),
+        agentResource,
+      ),
+      "algorithm",
+    );
+  });
+
+  test("requires a resource URI and rejects oversized tokens", async () => {
+    const jwks = jwksServer([jwkFor(primary.publicKey, "key-1")]);
+    const inthra = newClient(jwks.impl);
+
+    await expectTokenError(
+      inthra.tokens.verifyAgent(
+        signToken(primary.privateKey, agentClaims("https://api.test")),
+        "",
+      ),
+      "resourceURI",
+    );
+    await expectTokenError(inthra.tokens.verifyAgent("a".repeat(8193), agentResource), "too large");
+  });
+});

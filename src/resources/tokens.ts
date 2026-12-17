@@ -1,4 +1,8 @@
-import type { AccessTokenClaims, TokenVerifier } from "../tokens";
+import type {
+  AccessTokenClaims,
+  AgentAccessTokenClaims,
+  TokenVerifier,
+} from "../tokens";
 
 /** Local verification of end-user access tokens. */
 export class TokensResource {
@@ -12,5 +16,18 @@ export class TokensResource {
    */
   verify(accessToken: string, projectId?: string): Promise<AccessTokenClaims> {
     return this.verifier.verify(accessToken, projectId);
+  }
+
+  /**
+   * Verifies an OAuth agent access token for a protected resource.
+   *
+   * @param accessToken - Token issued by the Agent Authorization token endpoint.
+   * @param resourceURI - Canonical URI of the registered protected resource.
+   */
+  verifyAgent(
+    accessToken: string,
+    resourceURI: string,
+  ): Promise<AgentAccessTokenClaims> {
+    return this.verifier.verifyAgent(accessToken, resourceURI);
   }
 }

@@ -124,6 +124,32 @@ client's default.
 Local verification proves the signature and lifetime, not revocation. See
 [Token verification](https://inthra.dev/en/docs/concepts/token-verification).
 
+### Verifying agent access tokens
+
+When your service is an OAuth protected resource (an MCP server, for example),
+agents present tokens issued by Inthra's Agent Authorization flow. Verify them
+with the same cached key set:
+
+```ts
+const claims = await inthra.tokens.verifyAgent(
+  accessToken,
+  "https://booking.example.com/mcp",
+);
+
+claims.client_id; // the agent application
+claims.scope;     // approved scopes, space-delimited
+claims.grant_id;  // the grant behind the token
+```
+
+`verifyAgent` enforces `RS256`, `typ=at+jwt`, `token_use=agent_access`, the
+authorization-server issuer, exactly one audience equal to your resource URI,
+`exp`/`iat` with 60 seconds of clock skew, and the binding claims (`client_id`,
+`scope`, `grant_id`, `project_id`). User access tokens fail here and agent
+tokens fail `verify`, so the two kinds never cross.
+
+`agentIssuer` overrides the expected issuer; the default is the origin of
+`baseUrl` (`https://inthra.dev` for the hosted API).
+
 ## API groups
 
 See [docs/api.md](docs/api.md) for the full function list.

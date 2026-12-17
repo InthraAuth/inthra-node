@@ -53,6 +53,7 @@ export class Inthra {
         baseUrl: this.baseUrl,
         fetch: this.fetchImpl,
         issuer: options.issuer ?? "inthra.dev",
+        agentIssuer: options.agentIssuer,
         jwksUrl: options.jwksUrl,
         projectId: options.projectId,
       }),

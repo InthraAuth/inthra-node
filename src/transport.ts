@@ -8,6 +8,8 @@ export type InthraOptions = {
   baseUrl?: string;
   /** Expected token issuer. Defaults to `inthra.dev`. */
   issuer?: string;
+  /** Expected issuer of agent tokens. Defaults to the origin of `baseUrl`. */
+  agentIssuer?: string;
   /** Explicit JWKS URL. Defaults to `${baseUrl}/.well-known/jwks.json`. */
   jwksUrl?: string;
   /** Custom fetch implementation, useful for tests or proxies. */
